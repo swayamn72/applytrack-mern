@@ -14,7 +14,7 @@ function fields(required) {
     body('status').optional().isIn(STATUSES).withMessage(`Status must be one of: ${STATUSES.join(', ')}`),
     body('location').optional().isString().trim().isLength({ max: 100 }),
     body('jobUrl').optional({ values: 'falsy' }).trim()
-      .isURL({ require_protocol: true }).withMessage('Job URL must be a valid http(s) URL'),
+      .isURL({ require_protocol: true, protocols: ['http', 'https'] }).withMessage('Job URL must be a valid http(s) URL'),
     body('appliedDate').optional({ values: 'falsy' }).isISO8601().withMessage('Applied date must be a valid date'),
     body('followUpDate').optional({ values: 'falsy' }).isISO8601().withMessage('Follow-up date must be a valid date'),
     body('notes').optional().isString().isLength({ max: 2000 }).withMessage('Notes must be at most 2000 characters'),

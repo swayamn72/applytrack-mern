@@ -1,4 +1,5 @@
 import { validateApplication, validateAuth } from '../utils/validation';
+import jobUrls from '../../../tests/fixtures/job-urls.json';
 
 const base = { company: 'Acme', role: 'Intern', jobUrl: '', notes: '', appliedDate: '', followUpDate: '' };
 
@@ -13,15 +14,18 @@ describe('validateApplication', () => {
     });
   });
 
-  it('rejects non-http URLs', () => {
-    expect(validateApplication({ ...base, jobUrl: 'example.com' }).jobUrl).toBeDefined();
-    expect(validateApplication({ ...base, jobUrl: 'javascript:alert(1)' }).jobUrl).toBeDefined();
-    expect(validateApplication({ ...base, jobUrl: 'https://example.com/job' }).jobUrl).toBeUndefined();
+  it.each(jobUrls)('validates job URL "$url" (valid = $valid)', ({ url, valid }) => {
+    expect(validateApplication({ ...base, jobUrl: url }).jobUrl === undefined).toBe(valid);
   });
 
   it('flags a follow-up date before the applied date', () => {
     const errors = validateApplication({ ...base, appliedDate: '2026-12-10', followUpDate: '2026-12-01' });
     expect(errors.followUpDate).toBeDefined();
+  });
+
+  it('allows a follow-up on the application date', () => {
+    const errors = validateApplication({ ...base, appliedDate: '2026-12-10', followUpDate: '2026-12-10' });
+    expect(errors.followUpDate).toBeUndefined();
   });
 });
 

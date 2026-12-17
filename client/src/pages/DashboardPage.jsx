@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as appsApi from '../api/applications';
 import { parseApiError } from '../api/client';
@@ -18,27 +18,35 @@ export default function DashboardPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
+  const [refreshCount, refresh] = useReducer((count) => count + 1, 0);
   const search = useDebounced(filters.search);
 
-  const load = useCallback(async () => {
-    try {
-      const params = { sort: filters.sort, page, limit: PAGE_SIZE };
-      if (filters.status) params.status = filters.status;
-      if (search.trim()) params.search = search.trim();
-      const [list, s] = await Promise.all([appsApi.listApplications(params), appsApi.getStats()]);
-      setData(list);
-      setStats(s);
-      setError('');
-    } catch (err) {
-      setError(parseApiError(err).message);
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    let ignore = false;
+    async function load() {
+      try {
+        const params = { sort: filters.sort, page, limit: PAGE_SIZE };
+        if (filters.status) params.status = filters.status;
+        if (search.trim()) params.search = search.trim();
+        const [list, summary] = await Promise.all([appsApi.listApplications(params), appsApi.getStats()]);
+        if (ignore) return;
+        // A deletion or status change can remove the last row on a filtered page.
+        if (page > list.pages) {
+          setPage(list.pages);
+          return;
+        }
+        setData(list);
+        setStats(summary);
+        setError('');
+      } catch (err) {
+        if (!ignore) setError(parseApiError(err).message);
+      } finally {
+        if (!ignore) setLoading(false);
+      }
     }
-  }, [filters.status, filters.sort, search, page]);
-
-  // Fetching from the API is the external system this effect syncs with; state is set after the await.
-  // oxlint-disable-next-line react/set-state-in-effect
-  useEffect(() => { load(); }, [load]);
+    load();
+    return () => { ignore = true; };
+  }, [filters.status, filters.sort, search, page, refreshCount]);
 
   const setFilter = (key) => (e) => {
     setFilters((f) => ({ ...f, [key]: e.target.value }));
@@ -49,7 +57,7 @@ export default function DashboardPage() {
     setBusyId(app.id);
     try {
       await appsApi.updateApplication(app.id, { status });
-      await load();
+      refresh();
     } catch (err) {
       setError(parseApiError(err).message);
     } finally {
@@ -62,9 +70,7 @@ export default function DashboardPage() {
     setBusyId(app.id);
     try {
       await appsApi.deleteApplication(app.id);
-      // If we just deleted the last row on this page, step back a page.
-      if (data.items.length === 1 && page > 1) setPage((p) => p - 1);
-      else await load();
+      refresh();
     } catch (err) {
       setError(parseApiError(err).message);
     } finally {
@@ -97,7 +103,7 @@ export default function DashboardPage() {
         </select>
       </section>
 
-      <Alert onRetry={load}>{error}</Alert>
+      <Alert onRetry={refresh}>{error}</Alert>
 
       {loading && !data && <p className="muted center">Loading applications…</p>}
 

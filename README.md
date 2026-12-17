@@ -18,6 +18,7 @@ When you're applying to dozens of companies, the details end up scattered across
 - **Search, filter and sort:** search company, role or location (debounced); filter by status; sort by last updated, applied date or company. Results are paginated.
 - **Validation on both sides:**
   - Instant client-side checks.
+  - Job links must use HTTP or HTTPS. Follow-ups can fall on the application date or later.
   - The server re-validates everything, so it never trusts the client.
   - Server errors come back per field and show under the matching input.
 - **Error handling:** every API error uses one JSON shape. The UI has loading, empty and error states, plus a retry button. If the session expires, the user is logged out automatically.
@@ -36,7 +37,7 @@ When you're applying to dozens of companies, the details end up scattered across
 
 | Layer | Tech |
 |---|---|
-| Frontend | React 19, React Router 7, Axios, Vite |
+| Frontend | React 19, React Router 7, Axios, validator.js, Vite |
 | Backend | Node.js 22, Express 5, express-validator, JSON Web Tokens, bcryptjs, helmet, cors |
 | Database | MongoDB 7 with Mongoose |
 | Testing | Node's built-in test runner + Supertest + mongodb-memory-server (API); Vitest + React Testing Library (UI) |
@@ -104,7 +105,7 @@ Status codes used:
 
 ## Setup & installation
 
-**Prerequisites:** Node.js 20+ and npm, plus MongoDB, either through Docker or a local install or Atlas.
+Development and testing require npm and a compatible Node.js version. This project was tested on Node.js 22.20.0. Run MongoDB through Docker, a local installation or Atlas.
 
 ```bash
 git clone https://github.com/swayamn72/applytrack-mern.git
@@ -141,24 +142,28 @@ Production build of the client: `cd client && npm run build` (output in `client/
 
 ## Testing
 
+Run these commands from the repository root.
+
 ```bash
-cd server && npm test     # 21 API integration tests
-cd client && npm test     # 10 UI/unit tests
-cd client && npm run lint
+npm --prefix server test     # 31 API integration tests
+npm --prefix client test     # 22 UI/unit tests
+npm --prefix client run lint
+npm --prefix client run build
 ```
 
 **API tests** (`server/tests/`) run against a throwaway **in-memory MongoDB**, so they never touch your real data. They cover:
 
 - registration, login and `/me`, including password hashing, duplicate emails and identical 401 errors for a wrong password vs. an unknown email
-- full CRUD, validation errors (one clear message per field), malformed and unknown ids
+- full CRUD, rejected edits, HTTP and HTTPS job links, field errors, malformed and unknown ids
 - **ownership isolation**: user B can't read, update or delete user A's data
 - filtering, regex-safe search, pagination and sorting
-- stats and response-rate maths
+- response rates and the five earliest follow-ups, including both ends of the date range
 - unknown routes and malformed JSON
 
 **Client tests** (`client/src/test/`) cover:
 
-- the validation helpers
+- the validation helpers, including the [job URL cases](tests/fixtures/job-urls.json) shared with the API suite
+- `DashboardPage` handling search results that arrive out of order and edits that empty a filtered page
 - `ApplicationForm`: blocks an empty submit, trims values, shows field errors from the server, pre-fills when editing
 
 The app was also run end to end against a real MongoDB 7 instance:
@@ -200,24 +205,15 @@ The app was also run end to end against a real MongoDB 7 instance:
 
 ## AI development experience (Code0)
 
-> ⚠️ **TODO (Swayam): fill this section in yourself after actually using Code0 on this codebase.** Remove this note when done.
-> Each entry should describe what *you* asked Code0, what it produced, what you checked yourself, and what you kept.
+I used Code0 in VS Code to trace dashboard requests and review the API and tests. The [development log](docs/code0-review.md) explains how Code0 helped, what I checked independently and which changes I kept.
 
-Suggested tasks to do with the Code0 VS Code extension (pick 3–5):
-
-1. **Understanding the codebase.** Ask Code0 to explain the request flow from `DashboardPage` through `api/client.js` to `applicationController.list`. Then check its explanation against the code.
-2. **Debugging.** Ask Code0 why `page` came back as a string when `.toInt()` was used (bug #2 above). Compare its answer with the Express 5 `req.query` behaviour.
-3. **Testing.** Ask Code0 to generate extra test cases, for example for the `stats` endpoint's `upcomingFollowUps` or for `PATCH` validation. Run them and fix or discard anything wrong.
-4. **Refactoring.** Ask Code0 to suggest a refactor, for example pulling the duplicated `field()` input helper in `AuthPage`/`ApplicationForm` into a shared `<FormField>` component. Review it and apply it.
-5. **New feature.** Use Code0 to help add a small feature, such as rate limiting on `/api/auth/*` with `express-rate-limit`, or a CSV export. Verify it with tests.
-
-For each task you complete, use this template:
-
-### Task N: <title>
-- **What I asked Code0:**
-- **How it helped:**
-- **What I verified independently:**
-- **Outcome:**
+| Activity | Result |
+|---|---|
+| [Dashboard search](docs/code0-review.md#dashboard-search) | A slow response can no longer replace results for a newer query. |
+| [Pagination](docs/code0-review.md#pagination) | The dashboard returns to the last available page when an edit removes the final match. |
+| [Partial updates](docs/code0-review.md#partial-updates) | The API checks date order even when only one date changes. |
+| [Follow-up reminders](docs/code0-review.md#follow-up-reminders) | Tests cover ownership, eligible statuses, time boundaries and the five-reminder limit. |
+| [Job links](docs/code0-review.md#job-links) | The form and API use the same URL rules and test cases. |
 
 ## License
 

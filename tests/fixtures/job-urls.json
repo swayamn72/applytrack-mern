@@ -1,0 +1,12 @@
+[
+  { "url": "", "valid": true },
+  { "url": "http://example.com/job", "valid": true },
+  { "url": "https://example.com/job", "valid": true },
+  { "url": "  https://example.com/a%20b  ", "valid": true },
+  { "url": "example.com/job", "valid": false },
+  { "url": "ftp://example.com/job", "valid": false },
+  { "url": "javascript:alert(1)", "valid": false },
+  { "url": "http://localhost:3000/job", "valid": false },
+  { "url": "https://example", "valid": false },
+  { "url": "https://example.com/a b", "valid": false }
+]

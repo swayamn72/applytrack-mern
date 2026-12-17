@@ -1,14 +1,4 @@
-// Client-side checks mirror the server's rules so users get instant feedback.
-// The server still validates everything; this is only for UX.
-
-const isValidUrl = (value) => {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:';
-  } catch {
-    return false;
-  }
-};
+import isURL from 'validator/lib/isURL.js';
 
 export function validateApplication(values) {
   const errors = {};
@@ -16,10 +6,13 @@ export function validateApplication(values) {
   else if (values.company.length > 100) errors.company = 'Company must be at most 100 characters';
   if (!values.role.trim()) errors.role = 'Role is required';
   else if (values.role.length > 100) errors.role = 'Role must be at most 100 characters';
-  if (values.jobUrl && !isValidUrl(values.jobUrl.trim())) errors.jobUrl = 'Enter a full URL, e.g. https://…';
+  const jobUrl = values.jobUrl?.trim();
+  if (jobUrl && !isURL(jobUrl, { require_protocol: true, protocols: ['http', 'https'] })) {
+    errors.jobUrl = 'Enter a full URL, e.g. https://example.com/job';
+  }
   if (values.notes.length > 2000) errors.notes = 'Notes must be at most 2000 characters';
   if (values.appliedDate && values.followUpDate && values.followUpDate < values.appliedDate) {
-    errors.followUpDate = 'Follow-up should be after the applied date';
+    errors.followUpDate = 'Follow-up cannot be before the applied date';
   }
   return errors;
 }
