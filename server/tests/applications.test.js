@@ -27,6 +27,12 @@ describe('applications CRUD', () => {
     for (const f of ['company', 'role', 'status', 'jobUrl', 'appliedDate']) assert.ok(fieldsOf(res).includes(f), f);
   });
 
+  it('reports exactly one clear message per invalid field', async () => {
+    const res = await create({ company: 'Acme' });
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.body.error.details, [{ field: 'role', message: 'Role is required' }]);
+  });
+
   it('reads, updates and deletes an application', async () => {
     const { body: created } = await create({ company: 'Acme', role: 'SDE Intern', appliedDate: '2026-12-01' });
 

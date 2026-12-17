@@ -7,9 +7,9 @@ const id = [param('id').isMongoId().withMessage('Invalid application id')];
 function fields(required) {
   const field = (name) => (required ? body(name) : body(name).optional());
   return [
-    field('company').isString().trim().notEmpty().withMessage('Company is required')
+    field('company').isString().withMessage('Company is required').bail().trim().notEmpty().withMessage('Company is required')
       .isLength({ max: 100 }).withMessage('Company must be at most 100 characters'),
-    field('role').isString().trim().notEmpty().withMessage('Role is required')
+    field('role').isString().withMessage('Role is required').bail().trim().notEmpty().withMessage('Role is required')
       .isLength({ max: 100 }).withMessage('Role must be at most 100 characters'),
     body('status').optional().isIn(STATUSES).withMessage(`Status must be one of: ${STATUSES.join(', ')}`),
     body('location').optional().isString().trim().isLength({ max: 100 }),
