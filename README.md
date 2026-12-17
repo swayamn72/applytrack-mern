@@ -107,7 +107,7 @@ Status codes used:
 **Prerequisites:** Node.js 20+ and npm, plus MongoDB, either through Docker or a local install or Atlas.
 
 ```bash
-git clone https://github.com/<your-username>/applytrack-mern.git
+git clone https://github.com/swayamn72/applytrack-mern.git
 cd applytrack-mern
 
 # 1. Start MongoDB (or point MONGO_URI at your own instance / Atlas)
