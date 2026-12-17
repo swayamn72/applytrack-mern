@@ -40,7 +40,7 @@ When you're applying to dozens of companies, the details end up scattered across
 | Backend | Node.js 22, Express 5, express-validator, JSON Web Tokens, bcryptjs, helmet, cors |
 | Database | MongoDB 7 with Mongoose |
 | Testing | Node's built-in test runner + Supertest + mongodb-memory-server (API); Vitest + React Testing Library (UI) |
-| Tooling | oxlint, Docker Compose (local MongoDB), Code0 VS Code extension |
+| Tooling | oxlint, Docker Compose (local MongoDB) |
 
 ## Architecture
 
@@ -161,21 +161,32 @@ cd client && npm run lint
 - the validation helpers
 - `ApplicationForm`: blocks an empty submit, trims values, shows field errors from the server, pre-fills when editing
 
-The app was also tested by hand against a real MongoDB 7 instance: registering, seeding 6 applications through the API, checking the stats, filtering, validation and editing in the browser.
+The app was also run end to end against a real MongoDB 7 instance:
+
+- registered a user and seeded 6 applications through the API with curl
+- checked the stats and filter responses
+- drove the running UI in a headless browser to check login, the dashboard, filtering, form validation and editing (this is where the screenshots come from)
 
 ### Bugs found and fixed during development
 
-1. **The test database wouldn't connect under Jest.** The tests failed with `Missing required sub-document 'driver' in the client metadata document`.
-   - The same code connected fine as a plain Node script.
-   - The cause: Jest runs each test file in a sandboxed VM realm, and that broke the MongoDB driver's BSON handshake.
-   - Fix: I moved the tests to Node's built-in `node:test` runner, which runs in the real realm and needs one dependency fewer. I also pinned the in-memory MongoDB binary to 7.0.
+1. **The test database wouldn't connect under Jest.** Every test failed with `Missing required sub-document 'driver' in the client metadata document`.
+   - Pinning the in-memory MongoDB binary to 7.0 didn't help.
+   - The exact same connection code worked as a plain Node script.
+   - The cause is most likely an incompatibility between Jest's sandboxed module environment and the current MongoDB driver. I didn't track down the exact mechanism.
+   - Fix: I moved the tests to Node's built-in `node:test` runner, where they pass. It also removed a dependency.
 2. **Pagination returned `page: "2"` (a string).**
    - In Express 5, `req.query` is a read-only getter, so express-validator's `.toInt()` couldn't write the converted value back.
    - Fix: the controller now reads `matchedData(req)`, which returns the sanitized values. A pagination test covers this.
 3. **Duplicate, vague validation messages.** Leaving out `role` returned both "Invalid value" and "Role is required".
    - Fix: the type check now has its own message and `.bail()`, and the `validate` middleware reports only the first error per field. A regression test pins the exact response.
-4. **Regex injection in search.** Searching for `(labs` would have thrown an invalid-regex error.
-   - Fix: user input is escaped before it is used in `RegExp`. A test covers this.
+
+### Design decisions
+
+- **Search input is escaped** before it goes into a `RegExp`, so a search like `(labs` is treated as plain text and can't be used for regex injection. A test covers this.
+- **404, not 403, for other users' records.** The API doesn't confirm that someone else's record exists.
+- **Same 401 message for a wrong password and an unknown email**, so nobody can use the login form to check which emails have accounts.
+- **`app.js` is separate from `server.js`**, so tests can import the Express app without opening a port or a real database connection.
+- **Only whitelisted fields are copied from the request body**, so a client can't reassign `user` or other internal fields.
 
 ## Known limitations
 
